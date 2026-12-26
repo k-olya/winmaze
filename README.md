@@ -1,6 +1,7 @@
-# 🟡 3D Maze — Windows 95 Screensaver, as a game
+# 🟡 3D Maze — the NT 4.0 / 98 Screensaver, as a game
 
-A playable remake of the **Windows NT 4.0 / 95 / 98 3D Maze screensaver**,
+A playable remake of the **Windows NT 4.0 3D Maze screensaver**
+(later shipped with Windows 98, 2000 and Me — never with Windows 95),
 built with Three.js. Find the smiley face in the farthest cell of a
 randomly generated brick maze — before the floating polyhedra flip the
 world upside down under your feet.
