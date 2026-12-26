@@ -204,6 +204,10 @@ const isFlipped = () => Math.cos(roll) < 0;
 let elapsed = 0, mapElapsed = 0, spins = 0, auto = false, freeze = 0, animT = 0, visited = new Set(), pendingWin = false;
 let input = { x: 0, y: 0, sprint: false };       // -1..1, y: +1 = forward
 let keys = {}, joyVec = { x: 0, y: 0 };
+// Sprint latch (L3 toggle): cleared when movement stops or R2/Shift is released.
+let padSprintLatch = false, padRtPrev = false, wasMoving = false;
+// Auto-win countdown: 5s after finishing with auto-play, unless input arrives.
+let winCountdown = null;
 const keyState = () => {
   const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
   const s = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.KeyQ ? 1 : 0);
@@ -219,13 +223,14 @@ function newMaze(autoStart, size) {
   genMaze(size !== undefined ? parseInt(size, 10) || 15 : parseInt($('optSize').value, 10) || 15);
   buildWorld(); resetPlayer();
   elapsed = 0; mapElapsed = 0; spins = 0; freeze = 0; animT = 0;
+  padSprintLatch = false; wasMoving = false; cancelWinCountdown();
   setAuto(!!autoStart);
   state = 'rising'; $('startDialog').classList.add('hidden'); $('winDialog').classList.add('hidden');
   updateHUD();
 }
 function setAuto(on, silent) {
   auto = on;
-  if (on && player) autoReset();
+  if (on && player) { pitch = 0; roll = rollTarget = 0; autoReset(); } // level the camera again
   $('autoBtn').classList.toggle('pressed', on);
   $('autoBtn').textContent = on ? '⏸ Auto' : '▶ Auto';
   const el = $('autoState'); el.textContent = on ? 'ON' : 'OFF'; el.className = on ? 'on' : 'off';
@@ -298,6 +303,7 @@ function autoStep(dt) {
 /* ---------- input: keyboard ---------- */
 window.addEventListener('keydown', e => {
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab'].includes(e.code)) e.preventDefault();
+  if (winCountdown !== null) cancelWinCountdown(); // any input cancels the auto-next countdown
   keys[e.code] = true;
   if (e.repeat) return;
   if (e.code === 'KeyP' && state !== 'menu') setAuto(!auto); // P = play/auto (A is strafe)
@@ -309,7 +315,10 @@ window.addEventListener('keydown', e => {
   if (e.code === 'Enter' && !$('startDialog').classList.contains('hidden')) $('startBtn').click();
   if (e.code === 'Enter' && !$('winDialog').classList.contains('hidden')) $('againBtn').click();
 });
-window.addEventListener('keyup', e => keys[e.code] = false);
+window.addEventListener('keyup', e => {
+  keys[e.code] = false;
+  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') padSprintLatch = false; // releasing hold-sprint resets sprint
+});
 function anyMoveKey() { return keys.KeyW || keys.KeyS || keys.ArrowUp || keys.ArrowDown || keys.KeyD || keys.ArrowRight || keys.KeyQ; }
 
 /* ---------- input: mouse (pointer lock + drag fallback) ---------- */
@@ -408,7 +417,7 @@ function padMenuActivate() {
   setPadFocus(el);
   if (el.tagName !== 'SELECT') el.click(); // select: change it with L/R
 }
-document.addEventListener('pointerdown', () => setPadFocus(null), true); // mouse takes over
+document.addEventListener('pointerdown', () => { setPadFocus(null); if (winCountdown !== null) cancelWinCountdown(); }, true); // mouse/touch takes over
 
 function pollPad(dt) {
   const pads = navigator.getGamepads?.() || []; const gp = [...pads].find(Boolean); if (!gp) return;
@@ -417,9 +426,16 @@ function pollPad(dt) {
   const prev = padPrev; // snapshot: edges must be judged against the previous frame
   const edge = i => pressed(i) && !prev[i];
   padPrev = gp.buttons.map(b => b.pressed);
+  if (winCountdown !== null && state === 'won' &&
+      (gp.buttons.some((b, i) => b.pressed && !prev[i]) || ax[0] || ax[1] || look[0] || look[1])) cancelWinCountdown();
   if (edge(9)) toggleHud();                                       // Start: HUD
+  if (edge(2)) toggleHelp();                                      // X: help
   if ((edge(4) || edge(8)) && state === 'playing') toggleMap();   // L1 / Select: map
   if (edge(3) && state === 'playing') setAuto(!auto);             // Y: auto-play
+  if (edge(10)) padSprintLatch = !padSprintLatch;                 // L3: toggle sprint
+  const rtHeld = (gp.buttons[7]?.value || 0) > 0.3;               // R2: sprint on hold
+  if (padRtPrev && !rtHeld) padSprintLatch = false;               // releasing R2 resets sprint
+  padRtPrev = rtHeld;
   if (menuControls()) {
     if (edge(13)) padMenuNavigate(1); else if (edge(12)) padMenuNavigate(-1);
     else if (edge(15)) padMenuSide(1); else if (edge(14)) padMenuSide(-1);
@@ -437,7 +453,7 @@ function pollPad(dt) {
   if (look[0] || look[1]) { const f = isFlipped() ? -1 : 1; yaw -= look[0] * f * 2.4 * dt; pitch = Math.max(-1.48, Math.min(1.48, pitch - look[1] * f * 2.4 * dt)); cancelAuto(); }
   let mx = ax[0], my = -ax[1];
   if (pressed(12)) my += 1; if (pressed(13)) my -= 1; if (pressed(14)) mx -= 1; if (pressed(15)) mx += 1;
-  if (mx || my) { input.x = mx; input.y = my; input.sprint = pressed(10) || (gp.buttons[7]?.value || 0) > 0.3; cancelAuto(); } // L3 or R2: run
+  if (mx || my) { input.x = mx; input.y = my; input.sprint = rtHeld; cancelAuto(); } // R2 hold; L3 toggles padSprintLatch
   else if (!anyMoveKey() && !joyVec.x && !joyVec.y) input = { x: 0, y: 0, sprint: false };
 }
 
@@ -477,7 +493,8 @@ $('newBtn').onclick = showStartDialog;
 $('mapBtn').onclick = toggleMap;
 $('resBtn').onclick = () => setLowRes(!lowRes);
 $('fullBtn').onclick = toggleFullscreen;
-$('helpBtn').onclick = () => $('helpPanel').classList.toggle('open');
+function toggleHelp() { $('helpPanel').classList.toggle('open'); }
+$('helpBtn').onclick = toggleHelp;
 $('helpX').onclick = () => $('helpPanel').classList.remove('open');
 $('hudMin').onclick = toggleHud;
 $('hudShow').onclick = toggleHud;
@@ -553,6 +570,11 @@ function drawMap() {
 }
 
 /* ---------- win ---------- */
+function cancelWinCountdown() {
+  if (winCountdown === null) return;
+  winCountdown = null;
+  $('winCountdown').style.display = 'none';
+}
 function win() {
   state = 'won'; animT = 0; document.exitPointerLock?.();
   const key = 'winmaze-best-' + N, prev = +(localStorage.getItem(key) || 0);
@@ -564,6 +586,11 @@ function win() {
   $('winDialog').classList.remove('hidden');
   setPadFocus($('againBtn'));
   updateHUD();
+  if (auto) { // auto-play finished: next maze in 5s, unless the player intervenes
+    winCountdown = 5;
+    $('winCountdown').style.display = '';
+    $('winCountdown').textContent = '⏱ Next maze in 5…';
+  } else $('winCountdown').style.display = 'none';
 }
 
 /* ---------- main loop ---------- */
@@ -574,6 +601,11 @@ function tick(now) {
   const t = now / 1000;
   pollPad(dt);
 
+  if (state === 'won' && winCountdown !== null) {
+    winCountdown -= dt;
+    $('winCountdown').textContent = '⏱ Next maze in ' + Math.max(0, Math.ceil(winCountdown)) + '…';
+    if (winCountdown <= 0) { winCountdown = null; newMaze($('winAuto').checked, $('winSize').value); }
+  }
   if (state === 'rising' || state === 'sinking') {
     animT += dt / 1.6;
     setWallFrac(state === 'rising' ? animT : 1 - animT);
@@ -591,17 +623,20 @@ function tick(now) {
       if (auto) autoStep(dt);
       else {
       const k = keyState();
+      const moving = !!(k.x || k.y || joyVec.x || joyVec.y || input.x || input.y);
+      if (wasMoving && !moving) padSprintLatch = false; // releasing movement resets sprint
+      wasMoving = moving;
       if (k.x || k.y || joyVec.x || joyVec.y) {
         if (anyMoveKey()) cancelAuto();
         let mx = k.x + joyVec.x, my = k.y + joyVec.y;
         if (isFlipped()) mx = -mx; // upside down: strafe follows the screen; W/S stay forward/back
         const m = Math.hypot(mx, my) || 1, fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
-        const sp = (k.sprint || input.sprint ? 5.2 : 3.2) * dt;
+        const sp = (k.sprint || input.sprint || padSprintLatch ? 5.2 : 3.2) * dt;
         movePlayer((fx * my + rx * mx) / m * sp, (fz * my + rz * mx) / m * sp);
       } else if (input.x || input.y) { // gamepad move (set in pollPad)
         const gx = isFlipped() ? -input.x : input.x, gy = input.y; // strafe flips, forward/back don't
         const fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
-        const sp = (input.sprint ? 5.2 : 3.2) * dt;
+        const sp = (input.sprint || padSprintLatch ? 5.2 : 3.2) * dt;
         movePlayer((fx * gy + rx * gx) * sp, (fz * gy + rz * gx) * sp);
       }
       } // end manual branch
@@ -664,6 +699,7 @@ window.__maze = { get state() { return state; }, get player() { return player; }
   get sprites() { return sprites; }, get polyhedra() { return polyhedra; },
   setAuto, newMaze, posToCell, cellX, cellZ, world, wallBetween,
   get padFocus() { return padFocusEl?.id || null; }, get padPrev() { return padPrev; },
+  get padSprintLatch() { return padSprintLatch; }, get winCountdown() { return winCountdown; },
   get polyHitR() { return POLY_HIT_R; },
   setYaw(v) { yaw = v; }, setPitch(v) { pitch = v; },
   get wallMeshes() { return wallMeshes; }, get floorMesh() { return floorMesh; },

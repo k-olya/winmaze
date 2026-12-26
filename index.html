@@ -116,7 +116,7 @@
       <tr><td><kbd>Space</kbd></td><td>Level the horizon</td></tr>
       <tr><td><kbd>R</kbd> / <kbd>Tab</kbd> / <kbd>L</kbd> / <kbd>F</kbd></td><td>New maze / Map / Low-res / Fullscreen</td></tr>
       <tr><td><b>Touch</b></td><td>Left half = joystick (move) · Right half = drag (look)</td></tr>
-      <tr><td><b>Gamepad</b></td><td>Left stick move · Right stick look · <kbd>L3</kbd>/<kbd>R2</kbd> run · <kbd>Y</kbd> auto · <kbd>L1</kbd>/<kbd>Select</kbd> map · <kbd>Start</kbd> HUD · D-pad / stick + <kbd>A</kbd> in menus</td></tr>
+      <tr><td><b>Gamepad</b></td><td>Left stick move · Right stick look · <kbd>L3</kbd> toggle run · <kbd>R2</kbd> hold run · <kbd>Y</kbd> auto · <kbd>L1</kbd>/<kbd>Select</kbd> map · <kbd>Start</kbd> HUD · <kbd>X</kbd> help · D-pad / stick + <kbd>A</kbd> in menus</td></tr>
     </table>
     <p>Any manual input switches auto-play off.</p>
   </div>
@@ -159,6 +159,7 @@
     <div class="body">
       <h1>Maze solved!</h1>
       <p id="winStats"></p>
+      <p id="winCountdown" style="display:none;font-weight:bold;color:#000080;"></p>
       <label><input type="checkbox" id="winAuto"> Start in auto-play mode
         <span style="color:#666">(the original screensaver AI)</span></label>
       <label>Maze size

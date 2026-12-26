@@ -58,7 +58,7 @@ original bitmaps were recovered from the web:
 | **R / Tab / L / F** | New maze / map overlay / low-res / fullscreen |
 | **Touch — left half** | Virtual joystick: move |
 | **Touch — right half** | Drag: look around |
-| **Gamepad** | Left stick move · right stick look · **Y/Start** auto-play · **A** start · **B** level horizon · **Back** map · RT run |
+| **Gamepad** | Left stick move · right stick look · **L3** toggle run · **R2** hold run · **Y** auto-play · **L1/Select** map · **Start** HUD · **X** help · **A** activate in menus · **B** level horizon |
 
 Any manual input (keys, mouse drag, touch, stick) switches auto-play
 off. Auto-play can be turned on or off at any time, including mid-maze.
