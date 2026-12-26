@@ -37,8 +37,8 @@ original bitmaps were recovered from the web:
 - **Polyhedra** (tetrahedron, octahedron, icosahedron, dodecahedron)
   float and spin with stepped-grey faces; touching one flips the
   camera 180° about your facing direction (floor on top, ceiling on
-  the bottom). While upside down, strafing and look are
-  screen-relative (they invert) but W/S stay forward/back. A second
+  the bottom). While upside down, strafing and look stay
+  screen-relative, and W/S stay forward/back. A second
   hit rights the world again.
 - **The rat** wanders the maze on its own and is completely harmless.
 - **Auto-play** is the original screensaver AI: a right-hand wall
@@ -67,6 +67,7 @@ off. Auto-play can be turned on or off at any time, including mid-maze.
 
 - Reach the 😊 in the farthest cell to win. Walls sink, a new maze rises.
 - Score starts at 10,000: −15 per second, −250 per polyhedron spin.
+  While the map is shown, the time drain doubles (−30/sec).
 - Best time per maze size is kept in `localStorage`.
 - Sizes: 11×11 (quick), 15×15 (classic), 21×21 (marathon).
 
