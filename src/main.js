@@ -367,7 +367,6 @@ const endTouch = e => {
   if (t?.side === 'move') { joyId = null; joyVec = { x: 0, y: 0 }; $('joy').style.display = 'none'; }
 };
 canvas.addEventListener('pointerup', endTouch); canvas.addEventListener('pointercancel', endTouch);
-document.addEventListener('touchstart', () => document.body.classList.add('touch'), { once: true, passive: true });
 
 /* ---------- input: gamepad ---------- */
 let padPrev = [], padSeen = false;

@@ -71,8 +71,6 @@
     border:2px solid rgba(255,255,255,.65); background:rgba(192,192,192,.28); pointer-events:none; }
   #joyKnob{ position:absolute; left:35px; top:35px; width:40px; height:40px; border-radius:50%;
     background:var(--face); border:2px solid; border-color:var(--hl) var(--dk) var(--dk) var(--hl); }
-  #lookHint{ position:fixed; right:10px; top:56px; z-index:9; display:none; padding:4px 10px; font-size:12px; }
-  body.touch #lookHint{ display:block; }
 </style>
 </head>
 <body>
@@ -126,7 +124,6 @@
 <div id="mapOverlay"><canvas id="mapCanvas" width="640" height="640"></canvas></div>
 
 <div id="hint" class="win95">Click the maze to look around &nbsp;·&nbsp; <b>WASD</b> move &nbsp;·&nbsp; <b>P</b> auto-play &nbsp;·&nbsp; Find the 😊</div>
-<div id="lookHint" class="win95">👉 drag here to look</div>
 <div id="joy"><div id="joyKnob"></div></div>
 <div id="toast" class="win95"></div>
 
