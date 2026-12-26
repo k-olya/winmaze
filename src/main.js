@@ -31,7 +31,7 @@ scene.background = new THREE.Color(0x000000);
 const camera = new THREE.PerspectiveCamera(75, 1, 0.05, 200);
 camera.rotation.order = 'YXZ';
 
-let lowRes = true;
+let lowRes = false;
 function applyResolution() {
   const w = window.innerWidth, h = window.innerHeight;
   camera.aspect = w / h;
@@ -688,7 +688,7 @@ function tick(now) {
 /* ---------- boot: maze ready behind the start dialog (timer not running) ---------- */
 genMaze(15); buildWorld(); resetPlayer();
 setWallFrac(1); state = 'menu';
-applyResolution(); setLowRes(true);
+applyResolution(); setLowRes(false);
 requestAnimationFrame(tick);
 
 // debug / test handle (also handy in the console)
