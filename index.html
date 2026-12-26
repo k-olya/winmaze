@@ -62,10 +62,8 @@
   .dialog select{ font:inherit; padding:2px 4px; background:#fff; border:2px solid; border-color:#808080 #fff #fff #808080; }
   #startIcon{ font-size:34px; line-height:1; }
   .cred{ font-size:11px; color:#333; margin-top:12px; line-height:1.45; }
-  /* toast */
-  #toast{ position:fixed; left:50%; top:64px; transform:translateX(-50%); z-index:15; padding:6px 14px;
-    font-weight:bold; opacity:0; pointer-events:none; transition:opacity .2s; }
-  #toast.show{ opacity:1; }
+  /* gamepad menu focus */
+  .padfocus{ outline:2px solid #000080; outline-offset:2px; }
   /* touch joystick */
   #joy{ position:fixed; z-index:12; width:110px; height:110px; border-radius:50%; display:none;
     border:2px solid rgba(255,255,255,.65); background:rgba(192,192,192,.28); pointer-events:none; }
@@ -86,7 +84,7 @@
     </div>
     <div class="row">
       <button class="winbtn" id="autoBtn" title="Toggle auto-play (P)">▶ Auto</button>
-      <button class="winbtn" id="newBtn" title="New maze (R)">↻ New</button>
+      <button class="winbtn" id="newBtn" title="New maze settings…">↻ New</button>
       <button class="winbtn" id="mapBtn" title="Minimap (M)">🗺 Map</button>
     </div>
     <div class="row">
@@ -99,14 +97,17 @@
   </div>
 </div>
 <div id="hudHidden" style="display:none;position:fixed;top:10px;left:10px;z-index:10;">
-  <button class="winbtn" id="hudShow">▣ HUD</button>
+  <div class="win95" style="display:flex;gap:10px;align-items:center;padding:3px;">
+    <button class="winbtn" id="hudShow">▣ HUD</button>
+    <span style="font-weight:bold;font-variant-numeric:tabular-nums;">⏱ <b id="miniTime">0:00</b> · 🌀 <b id="miniSpins">0</b> · ⭐ <b id="miniScore">10000</b></span>
+  </div>
 </div>
 
 <div id="helpPanel" class="win95">
   <div class="titlebar"><span>How to play</span><span class="x" id="helpX">×</span></div>
   <div class="body">
     <p>Find the <b>smiley face</b> at the far end of the maze. Gray polyhedra
-    <b>flip you upside down</b> (and invert your controls!) — keep going! The rat is harmless.</p>
+    <b>flip you upside down</b> — keep going! The rat is harmless.</p>
     <table>
       <tr><td><kbd>W A S D</kbd> / <kbd>← ↑ ↓ →</kbd></td><td>Move</td></tr>
       <tr><td><kbd>Mouse</kbd></td><td>Click canvas, then move — free look</td></tr>
@@ -115,7 +116,7 @@
       <tr><td><kbd>Space</kbd></td><td>Level the horizon</td></tr>
       <tr><td><kbd>R</kbd> / <kbd>Tab</kbd> / <kbd>L</kbd> / <kbd>F</kbd></td><td>New maze / Map / Low-res / Fullscreen</td></tr>
       <tr><td><b>Touch</b></td><td>Left half = joystick (move) · Right half = drag (look)</td></tr>
-      <tr><td><b>Gamepad</b></td><td>Left stick move · Right stick look · <kbd>Y</kbd>/<kbd>Start</kbd> auto · <kbd>A</kbd> start</td></tr>
+      <tr><td><b>Gamepad</b></td><td>Left stick move · Right stick look · <kbd>L3</kbd>/<kbd>R2</kbd> run · <kbd>Y</kbd> auto · <kbd>L1</kbd>/<kbd>Select</kbd> map · <kbd>Start</kbd> HUD · D-pad / stick + <kbd>A</kbd> in menus</td></tr>
     </table>
     <p>Any manual input switches auto-play off.</p>
   </div>
@@ -125,7 +126,6 @@
 
 <div id="hint" class="win95">Click the maze to look around &nbsp;·&nbsp; <b>WASD</b> move &nbsp;·&nbsp; <b>P</b> auto-play &nbsp;·&nbsp; Find the 😊</div>
 <div id="joy"><div id="joyKnob"></div></div>
-<div id="toast" class="win95"></div>
 
 <div class="dialog" id="startDialog">
   <div class="box win95">
@@ -136,7 +136,7 @@
       <p>The Windows&nbsp;95 / 98 screensaver, as a game. Brick walls, gold
       floors, acoustic-tile ceilings — and a rat. Reach the
       <b>smiley face</b> in the farthest cell. Mind the floating polyhedra:
-      they’ll flip the world upside down — and invert your controls.</p>
+      they’ll flip the world upside down.</p>
       <label><input type="checkbox" id="optAuto"> Start in auto-play mode
         <span style="color:#666">(the original screensaver AI)</span></label>
       <label>Maze size
@@ -145,7 +145,6 @@
         <option value="21">21 × 21 — marathon</option></select></label>
       <div class="btnrow">
         <button class="winbtn primary" id="startBtn">▶ Start</button>
-        <button class="winbtn" id="startAutoBtn">▶▶ Auto-play</button>
       </div>
       <p class="cred">Textures: original 3D Maze bitmaps (brick / floor / ceiling /
       photo) &amp; sprites via <i>ibid-11962/Windows-95-3D-Maze-Screensaver</i> ·
@@ -168,7 +167,6 @@
         <option value="21">21 × 21 — marathon</option></select></label>
       <div class="btnrow">
         <button class="winbtn primary" id="againBtn">↻ Next maze</button>
-        <button class="winbtn" id="againAutoBtn">▶▶ Auto next</button>
       </div>
       <p class="cred" id="winBest"></p>
     </div>

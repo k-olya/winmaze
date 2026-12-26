@@ -199,9 +199,9 @@ function buildRat() {
 let state = 'menu'; // menu | rising | playing | sinking | won
 let player, yaw = 0, pitch = 0, roll = 0, rollTarget = 0;
 // A polyhedron hit flips the world 180°. While upside down, strafe and
-// look are screen-relative (they invert); W/S stay forward/back.
+// look stay screen-relative; W/S stay forward/back.
 const isFlipped = () => Math.cos(roll) < 0;
-let elapsed = 0, spins = 0, auto = false, freeze = 0, animT = 0, visited = new Set(), pendingWin = false;
+let elapsed = 0, mapElapsed = 0, spins = 0, auto = false, freeze = 0, animT = 0, visited = new Set(), pendingWin = false;
 let input = { x: 0, y: 0, sprint: false };       // -1..1, y: +1 = forward
 let keys = {}, joyVec = { x: 0, y: 0 };
 const keyState = () => {
@@ -218,7 +218,7 @@ function resetPlayer() {
 function newMaze(autoStart, size) {
   genMaze(size !== undefined ? parseInt(size, 10) || 15 : parseInt($('optSize').value, 10) || 15);
   buildWorld(); resetPlayer();
-  elapsed = 0; spins = 0; freeze = 0; animT = 0;
+  elapsed = 0; mapElapsed = 0; spins = 0; freeze = 0; animT = 0;
   setAuto(!!autoStart);
   state = 'rising'; $('startDialog').classList.add('hidden'); $('winDialog').classList.add('hidden');
   updateHUD();
@@ -229,7 +229,6 @@ function setAuto(on, silent) {
   $('autoBtn').classList.toggle('pressed', on);
   $('autoBtn').textContent = on ? '⏸ Auto' : '▶ Auto';
   const el = $('autoState'); el.textContent = on ? 'ON' : 'OFF'; el.className = on ? 'on' : 'off';
-  if (!silent && state === 'playing') toast(on ? '🤖 Auto-play ON' : '🎮 Manual control');
 }
 function cancelAuto() { if (auto && state === 'playing') setAuto(false); }
 
@@ -369,35 +368,102 @@ const endTouch = e => {
 canvas.addEventListener('pointerup', endTouch); canvas.addEventListener('pointercancel', endTouch);
 
 /* ---------- input: gamepad ---------- */
-let padPrev = [], padSeen = false;
+let padPrev = [], padSeen = false, padAxisPrev = { x: 0, y: 0 }, padFocusEl = null;
 window.addEventListener('gamepadconnected', e => { padSeen = true; $('padInd').textContent = '🎮 ' + (e.gamepad.id.slice(0, 18)); $('padInd').classList.add('on'); });
 window.addEventListener('gamepaddisconnected', () => { padSeen = false; padPrev = []; $('padInd').textContent = '🎮 no pad'; $('padInd').classList.remove('on'); });
 function dz(v) { return Math.abs(v) < 0.18 ? 0 : v; }
+
+/* Menu navigation (pseudo-select): while a dialog is open, the D-pad / left
+   stick moves a focus ring over its controls and A activates it. Up/down
+   moves between controls; left/right changes a select, toggles a checkbox,
+   or moves between buttons. */
+function menuControls() {
+  if (!$('startDialog').classList.contains('hidden')) return [$('optAuto'), $('optSize'), $('startBtn')];
+  if (!$('winDialog').classList.contains('hidden')) return [$('winAuto'), $('winSize'), $('againBtn')];
+  return null;
+}
+function setPadFocus(el) {
+  document.querySelectorAll('.padfocus').forEach(e => e.classList.remove('padfocus'));
+  padFocusEl = el || null;
+  if (el) el.classList.add('padfocus');
+}
+function padMenuNavigate(dir) {
+  const controls = menuControls(); if (!controls?.length) return;
+  let i = controls.indexOf(padFocusEl);
+  i = i < 0 ? 0 : (i + dir + controls.length) % controls.length;
+  setPadFocus(controls[i]);
+}
+function padMenuSide(dir) {
+  const el = padFocusEl;
+  if (!el) { padMenuNavigate(1); return; }
+  if (el.tagName === 'SELECT') { el.selectedIndex = Math.max(0, Math.min(el.options.length - 1, el.selectedIndex + dir)); return; }
+  if (el.type === 'checkbox') { el.checked = !el.checked; return; }
+  const controls = menuControls();
+  let i = controls.indexOf(el);
+  i = i < 0 ? 0 : (i + dir + controls.length) % controls.length;
+  setPadFocus(controls[i]);
+}
+function padMenuActivate() {
+  const el = padFocusEl || menuControls()?.[0]; if (!el) return;
+  setPadFocus(el);
+  if (el.tagName !== 'SELECT') el.click(); // select: change it with L/R
+}
+document.addEventListener('pointerdown', () => setPadFocus(null), true); // mouse takes over
+
 function pollPad(dt) {
   const pads = navigator.getGamepads?.() || []; const gp = [...pads].find(Boolean); if (!gp) return;
   const ax = [dz(gp.axes[0] || 0), dz(gp.axes[1] || 0)], look = [dz(gp.axes[2] || 0), dz(gp.axes[3] || 0)];
   const pressed = i => gp.buttons[i]?.pressed;
-  const edge = i => pressed(i) && !padPrev[i];
+  const prev = padPrev; // snapshot: edges must be judged against the previous frame
+  const edge = i => pressed(i) && !prev[i];
   padPrev = gp.buttons.map(b => b.pressed);
-  if (edge(3) || edge(9)) { if (state !== 'menu') setAuto(!auto); return; } // Y / Start
-  if (edge(8)) toggleMap();                                        // Back
-  if (edge(0) && !$('startDialog').classList.contains('hidden')) $('startBtn').click();
-  if (edge(0) && !$('winDialog').classList.contains('hidden')) $('againBtn').click();
+  if (edge(9)) toggleHud();                                       // Start: HUD
+  if ((edge(4) || edge(8)) && state === 'playing') toggleMap();   // L1 / Select: map
+  if (edge(3) && state === 'playing') setAuto(!auto);             // Y: auto-play
+  if (menuControls()) {
+    if (edge(13)) padMenuNavigate(1); else if (edge(12)) padMenuNavigate(-1);
+    else if (edge(15)) padMenuSide(1); else if (edge(14)) padMenuSide(-1);
+    const sx = Math.abs(ax[0]) > 0.6 ? Math.sign(ax[0]) : 0;
+    const sy = Math.abs(ax[1]) > 0.6 ? Math.sign(ax[1]) : 0;
+    if (sy && sy !== padAxisPrev.y) padMenuNavigate(sy);
+    if (sx && sx !== padAxisPrev.x) padMenuSide(sx);
+    padAxisPrev = { x: sx, y: sy };
+    if (edge(0)) padMenuActivate();                               // A: activate
+    return;
+  }
+  padAxisPrev = { x: 0, y: 0 };
   if (edge(1) && state === 'playing') pitch = 0;                  // B: level horizon
   if (state !== 'playing' || freeze > 0) return;
   if (look[0] || look[1]) { const f = isFlipped() ? -1 : 1; yaw -= look[0] * f * 2.4 * dt; pitch = Math.max(-1.48, Math.min(1.48, pitch - look[1] * f * 2.4 * dt)); cancelAuto(); }
   let mx = ax[0], my = -ax[1];
   if (pressed(12)) my += 1; if (pressed(13)) my -= 1; if (pressed(14)) mx -= 1; if (pressed(15)) mx += 1;
-  if (mx || my) { input.x = mx; input.y = my; input.sprint = (gp.buttons[7]?.value || 0) > 0.3; cancelAuto(); }
+  if (mx || my) { input.x = mx; input.y = my; input.sprint = pressed(10) || (gp.buttons[7]?.value || 0) > 0.3; cancelAuto(); } // L3 or R2: run
   else if (!anyMoveKey() && !joyVec.x && !joyVec.y) input = { x: 0, y: 0, sprint: false };
 }
 
 /* ---------- UI ---------- */
-let toastTimer = 0;
-function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 1600); }
 function fmt(t) { const m = Math.floor(t / 60), s = Math.floor(t % 60); return m + ':' + String(s).padStart(2, '0'); }
-function score() { return Math.max(0, 10000 - Math.floor(elapsed) * 15 - spins * 250); }
-function updateHUD() { $('hudTime').textContent = fmt(elapsed); $('hudSpins').textContent = spins; $('hudScore').textContent = score(); }
+// Score drains 15/s normally; while the map is shown it drains twice as fast
+// (the extra 15/s is charged on mapElapsed only).
+function score() { return Math.max(0, 10000 - Math.floor(elapsed) * 15 - Math.floor(mapElapsed) * 15 - spins * 250); }
+function updateHUD() {
+  $('hudTime').textContent = fmt(elapsed); $('hudSpins').textContent = spins; $('hudScore').textContent = score();
+  $('miniTime').textContent = fmt(elapsed); $('miniSpins').textContent = spins; $('miniScore').textContent = score();
+}
+function toggleHud() {
+  const hidden = $('hud').style.display === 'none';
+  $('hud').style.display = hidden ? '' : 'none';
+  $('hint').style.display = hidden ? '' : 'none';
+  $('hudHidden').style.display = hidden ? 'none' : 'block';
+}
+function showStartDialog() {
+  $('optSize').value = String(N);
+  $('optAuto').checked = auto;
+  $('startDialog').classList.remove('hidden');
+  $('winDialog').classList.add('hidden');
+  state = 'menu'; // pause behind the dialog; Start resets everything
+  setPadFocus($('startBtn'));
+}
 let mapOpen = false;
 function toggleMap() {
   mapOpen = !mapOpen;
@@ -407,18 +473,16 @@ function toggleMap() {
 function setLowRes(on) { lowRes = on; $('resBtn').textContent = on ? '📺 Low-res' : '📺 Full-res'; $('resBtn').classList.toggle('pressed', on); applyResolution(); }
 function toggleFullscreen() { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.(); }
 $('autoBtn').onclick = () => state !== 'menu' && setAuto(!auto);
-$('newBtn').onclick = () => newMaze(auto);
+$('newBtn').onclick = showStartDialog;
 $('mapBtn').onclick = toggleMap;
 $('resBtn').onclick = () => setLowRes(!lowRes);
 $('fullBtn').onclick = toggleFullscreen;
 $('helpBtn').onclick = () => $('helpPanel').classList.toggle('open');
 $('helpX').onclick = () => $('helpPanel').classList.remove('open');
-$('hudMin').onclick = () => { $('hud').style.display = 'none'; $('hint').style.display = 'none'; $('hudHidden').style.display = 'block'; };
-$('hudShow').onclick = () => { $('hud').style.display = ''; $('hint').style.display = ''; $('hudHidden').style.display = 'none'; };
+$('hudMin').onclick = toggleHud;
+$('hudShow').onclick = toggleHud;
 $('startBtn').onclick = () => newMaze($('optAuto').checked);
-$('startAutoBtn').onclick = () => { $('optAuto').checked = true; newMaze(true); };
 $('againBtn').onclick = () => newMaze($('winAuto').checked, $('winSize').value);
-$('againAutoBtn').onclick = () => { $('winAuto').checked = true; newMaze(true, $('winSize').value); };
 
 /* ---------- map overlay (original screensaver style) ----------
    Large, transparent, centred on the player. The maze is drawn as thin
@@ -498,6 +562,7 @@ function win() {
   $('winStats').innerHTML = `Time <b>${fmt(elapsed)}</b> · Spins <b>${spins}</b> · Score <b>${score()}</b> · Maze <b>${N}×${N}</b>`;
   $('winBest').textContent = isBest ? '🏆 New best time for this size!' : `Best: ${fmt(prev)}`;
   $('winDialog').classList.remove('hidden');
+  setPadFocus($('againBtn'));
   updateHUD();
 }
 
@@ -513,12 +578,13 @@ function tick(now) {
     animT += dt / 1.6;
     setWallFrac(state === 'rising' ? animT : 1 - animT);
     if (animT >= 1) {
-      if (state === 'rising') { state = 'playing'; toast(auto ? '🤖 Auto-play ON' : 'Find the 😊'); }
+      if (state === 'rising') state = 'playing';
       else { state = 'won'; if (pendingWin) { pendingWin = false; win(); } }
     }
   }
   if (state === 'playing') {
     elapsed += dt;
+    if (mapOpen) mapElapsed += dt; // map shown: score drains twice as fast
     if (freeze > 0) freeze -= dt;
     else {
       if (auto && (anyMoveKey() || joyVec.x || joyVec.y)) cancelAuto(); // grab the wheel
@@ -551,7 +617,7 @@ function tick(now) {
       if (freeze <= 0 && Math.hypot(p.position.x - player.x, p.position.z - player.z) < POLY_HIT_R &&
           !wallBetween(player.x, player.z, p.position.x, p.position.z)) {
         p.userData.hit = true; world.remove(p); spins++; rollTarget += Math.PI; freeze = 0.45;
-        toast('🌀 The world flipped upside down!'); updateHUD();
+        updateHUD();
       }
     }
   } else {
@@ -597,6 +663,7 @@ window.__maze = { get state() { return state; }, get player() { return player; }
   get start() { return startCell; }, get rat() { return rat; },
   get sprites() { return sprites; }, get polyhedra() { return polyhedra; },
   setAuto, newMaze, posToCell, cellX, cellZ, world, wallBetween,
+  get padFocus() { return padFocusEl?.id || null; }, get padPrev() { return padPrev; },
   get polyHitR() { return POLY_HIT_R; },
   setYaw(v) { yaw = v; }, setPitch(v) { pitch = v; },
   get wallMeshes() { return wallMeshes; }, get floorMesh() { return floorMesh; },
