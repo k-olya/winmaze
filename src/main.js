@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 /* ============================================================
-   3D Maze — Windows 95 screensaver, playable. Three.js.
+   3D Maze — Windows NT 4.0 screensaver, playable. Three.js.
    Authentic bits (from the original / reference video):
    red-brick walls (4 courses, 128px), gold wood-grain floor,
    acoustic-tile ceiling, walls RISE from the floor at start and
