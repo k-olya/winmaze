@@ -43,8 +43,9 @@ original bitmaps were recovered from the web:
 - **The rat** wanders the maze on its own and is completely harmless.
 - **Auto-play** is the original screensaver AI: a right-hand wall
   follower, cell by cell with smooth turns.
-- Flat, unlit rendering, nearest-neighbour filtering, and a chunky
-  480×360 internal buffer (toggleable) for the 90s look.
+- Flat, unlit rendering, nearest-neighbour filtering. Full-res by
+  default; toggle (**L**) to a chunky 480-wide internal buffer for the
+  90s look.
 
 ## Controls
 
